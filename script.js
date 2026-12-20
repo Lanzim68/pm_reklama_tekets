@@ -162,56 +162,92 @@ document.getElementById('finishBtn').addEventListener('click', () => {
 });
 
 // ===== PDF =====
-document.getElementById('downloadPdf').addEventListener('click', () => {
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+// ===== PDF =====
+document.getElementById('downloadPdf').addEventListener('click', async () => {
+  const btn = document.getElementById('downloadPdf');
+  const oldText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Формирование PDF...';
 
-  // Регистрируем PT Sans (кириллица)
-  doc.addFileToVFS('PT_Sans-Web-Regular.ttf', PT_SANS_BASE64);
-  doc.addFont('PT_Sans-Web-Regular.ttf', 'PTSans', 'normal');
-  doc.setFont('PTSans', 'normal');
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
 
-  const date = new Date().toLocaleString('ru-RU');
-  let y = 15;
+    // Полная прямая ссылка на кириллический шрифт Roboto
+    const fontUrl = 'https://cloudflare.com';
+    const fontResponse = await fetch(fontUrl);
+    if (!fontResponse.ok) throw new Error('Не удалось загрузить шрифт');
+    const fontBuffer = await fontResponse.arrayBuffer();
 
-  doc.setFontSize(14);
-  doc.text('Экзамен ПМ.01 — Протокол ответа', 105, y, { align: 'center' });
-  y += 10;
+    // Конвертируем ArrayBuffer в Base64
+    let binary = '';
+    const bytes = new Uint8Array(fontBuffer);
+    for (let i = 0; i < bytes.byteLength; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    const fontBase64 = window.btoa(binary);
 
-  doc.setFontSize(11);
-  doc.text(`Фамилия, имя: ${student.fio}`, 10, y); y += 6;
-  doc.text(`Группа: ${student.group}`, 10, y); y += 6;
-  doc.text(`Билет №: ${student.ticket}`, 10, y); y += 6;
-  doc.text(`Дата: ${date}`, 10, y); y += 10;
+    // Регистрируем шрифт в jsPDF (кириллица)
+    doc.addFileToVFS('Roboto-Regular.ttf', fontBase64);
+    doc.addFont('Roboto-Regular.ttf', 'Roboto', 'normal');
+    doc.setFont('Roboto', 'normal');
 
-  doc.setFontSize(12);
-  doc.text('Задание 1 (теория)', 10, y); y += 6;
-  doc.setFontSize(10);
-  const q1 = doc.splitTextToSize(`Вопрос: ${ticket.theory}`, 190);
-  doc.text(q1, 10, y); y += q1.length * 5 + 4;
-  const a1 = doc.splitTextToSize(`Ответ: ${answer1}`, 190);
-  doc.text(a1, 10, y); y += a1.length * 5 + 4;
-  doc.text(`Оценка: ${grade1}`, 10, y); y += 10;
+    const date = new Date().toLocaleString('ru-RU');
+    let y = 15;
+    const pageHeight = 280;
 
-  doc.setFontSize(12);
-  doc.text('Задание 2 (практика)', 10, y); y += 6;
-  doc.setFontSize(10);
-  const p2 = doc.splitTextToSize(`Кейс: ${ticket.practice}`, 190);
-  doc.text(p2, 10, y); y += p2.length * 5 + 4;
-  const a2 = doc.splitTextToSize(`Ответ (графы): ${answer2}`, 190);
-  doc.text(a2, 10, y); y += a2.length * 5 + 4;
-  const c2 = doc.splitTextToSize(`Выводы: ${conclusions}`, 190);
-  doc.text(c2, 10, y); y += c2.length * 5 + 4;
-  doc.text(`Оценка: ${grade2}`, 10, y); y += 10;
+    function addWrappedText(text, fontSize = 10, extraSpace = 4) {
+      doc.setFontSize(fontSize);
+      const lines = doc.splitTextToSize(String(text || '—'), 190);
+      const blockHeight = lines.length * (fontSize * 0.45);
 
-  doc.setFontSize(12);
-  doc.text('Креатив (оценка преподавателя)', 10, y); y += 6;
-  doc.setFontSize(10);
-  doc.text(`Оценка за креатив: ${gradeCreative}`, 10, y); y += 10;
+      if (y + blockHeight > pageHeight) {
+        doc.addPage();
+        y = 15;
+      }
+      doc.text(lines, 10, y);
+      y += blockHeight + extraSpace;
+    }
 
-  const avg = ((grade1 + grade2 + gradeCreative) / 3).toFixed(2);
-  doc.setFontSize(14);
-  doc.text(`ИТОГОВАЯ ОЦЕНКА (среднее арифметическое): ${avg}`, 10, y);
+    doc.setFontSize(14);
+    doc.text('Экзамен ПМ.01 — Протокол ответа', 105, y, { align: 'center' });
+    y += 10;
 
-  doc.save(`Экзамен_${student.fio.replace(/\s+/g,'_')}_билет_${student.ticket}.pdf`);
+    addWrappedText(`Фамилия, имя: ${student.fio}`, 11, 2);
+    addWrappedText(`Группа: ${student.group}`, 11, 2);
+    addWrappedText(`Билет №: ${student.ticket}`, 11, 2);
+    addWrappedText(`Дата: ${date}`, 11, 6);
+
+    addWrappedText('Задание 1 (теория)', 12, 3);
+    addWrappedText(`Вопрос: ${ticket.theory}`, 10, 3);
+    addWrappedText(`Ответ: ${answer1}`, 10, 3);
+    addWrappedText(`Оценка: ${grade1}`, 10, 8);
+
+    addWrappedText('Задание 2 (практика)', 12, 3);
+    addWrappedText(`Кейс: ${ticket.practice}`, 10, 4);
+
+    const rowInputs = [...document.querySelectorAll('#task2Rows textarea')];
+    ticket.rows.forEach((rowTitle, index) => {
+      const val = rowInputs[index] ? rowInputs[index].value.trim() : '';
+      addWrappedText(`${index + 1}. ${rowTitle}: ${val || 'нет ответа'}`, 10, 2);
+    });
+
+    y += 2;
+    addWrappedText(`Выводы: ${conclusions}`, 10, 3);
+    addWrappedText(`Оценка: ${grade2}`, 10, 8);
+
+    addWrappedText('Креатив (оценка преподавателя)', 12, 3);
+    addWrappedText(`Оценка за креатив: ${gradeCreative}`, 10, 8);
+
+    const avg = ((grade1 + grade2 + gradeCreative) / 3).toFixed(2);
+    addWrappedText(`ИТОГОВАЯ ОЦЕНКА (среднее арифметическое): ${avg}`, 13, 5);
+
+    doc.save(`Экзамен_${student.fio.replace(/\s+/g, '_')}_билет_${student.ticket}.pdf`);
+  } catch (err) {
+    alert('Ошибка при создании PDF: ' + err.message);
+    console.error(err);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldText;
+  }
 });
