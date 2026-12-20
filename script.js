@@ -164,7 +164,12 @@ document.getElementById('finishBtn').addEventListener('click', () => {
 // ===== PDF =====
 document.getElementById('downloadPdf').addEventListener('click', () => {
   const { jsPDF } = window.jspdf;
-  const doc = new jsPDF();
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+
+  // Регистрируем PT Sans (кириллица)
+  doc.addFileToVFS('PT_Sans-Web-Regular.ttf', PT_SANS_BASE64);
+  doc.addFont('PT_Sans-Web-Regular.ttf', 'PTSans', 'normal');
+  doc.setFont('PTSans', 'normal');
 
   const date = new Date().toLocaleString('ru-RU');
   let y = 15;
@@ -182,16 +187,21 @@ document.getElementById('downloadPdf').addEventListener('click', () => {
   doc.setFontSize(12);
   doc.text('Задание 1 (теория)', 10, y); y += 6;
   doc.setFontSize(10);
-  doc.text(doc.splitTextToSize(`Вопрос: ${ticket.theory}`, 190), 10, y); y += 12;
-  doc.text(doc.splitTextToSize(`Ответ: ${answer1}`, 190), 10, y); y += 12;
+  const q1 = doc.splitTextToSize(`Вопрос: ${ticket.theory}`, 190);
+  doc.text(q1, 10, y); y += q1.length * 5 + 4;
+  const a1 = doc.splitTextToSize(`Ответ: ${answer1}`, 190);
+  doc.text(a1, 10, y); y += a1.length * 5 + 4;
   doc.text(`Оценка: ${grade1}`, 10, y); y += 10;
 
   doc.setFontSize(12);
   doc.text('Задание 2 (практика)', 10, y); y += 6;
   doc.setFontSize(10);
-  doc.text(doc.splitTextToSize(`Кейс: ${ticket.practice}`, 190), 10, y); y += 12;
-  doc.text(doc.splitTextToSize(`Ответ (графы): ${answer2}`, 190), 10, y); y += 12;
-  doc.text(doc.splitTextToSize(`Выводы: ${conclusions}`, 190), 10, y); y += 12;
+  const p2 = doc.splitTextToSize(`Кейс: ${ticket.practice}`, 190);
+  doc.text(p2, 10, y); y += p2.length * 5 + 4;
+  const a2 = doc.splitTextToSize(`Ответ (графы): ${answer2}`, 190);
+  doc.text(a2, 10, y); y += a2.length * 5 + 4;
+  const c2 = doc.splitTextToSize(`Выводы: ${conclusions}`, 190);
+  doc.text(c2, 10, y); y += c2.length * 5 + 4;
   doc.text(`Оценка: ${grade2}`, 10, y); y += 10;
 
   doc.setFontSize(12);
